@@ -210,14 +210,45 @@ function EditBridge({ onValues }: { onValues: (v: ContentValues) => void }) {
       if (data.type === 'locate' && typeof data.key === 'string') locate(data.key);
     };
 
-    const findTarget = (node: EventTarget | null) => {
+    const EDITABLE = '[data-edit], [data-edit-project]';
+
+    // Vùng sửa có thể bị một lớp phủ trong suốt đè lên (lớp nền, sân khấu cố định…) hoặc bị
+    // đặt pointer-events: none → phần tử nhận click không phải là vùng sửa. Khi đó tìm theo
+    // toạ độ: vùng sửa đang hiển thị chứa điểm bấm, ưu tiên vùng nhỏ nhất (cụ thể nhất).
+    const isShown = (el: Element) => {
+      for (let n: Element | null = el; n && n !== document.documentElement; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) < 0.05) return false;
+      }
+      return true;
+    };
+
+    const findTargetAt = (x: number, y: number) => {
+      let best: HTMLElement | null = null;
+      let bestArea = Infinity;
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>(EDITABLE))) {
+        const r = el.getBoundingClientRect();
+        if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+        const area = r.width * r.height;
+        if (area >= bestArea || area < 1 || !isShown(el)) continue;
+        best = el;
+        bestArea = area;
+      }
+      return best;
+    };
+
+    const findTarget = (node: EventTarget | null, x?: number, y?: number) => {
       const el = node instanceof Element ? node : null;
-      return el?.closest<HTMLElement>('[data-edit], [data-edit-project]') || null;
+      const direct = el?.closest<HTMLElement>(EDITABLE);
+      if (direct) return direct;
+      // Link / nút thật không thuộc vùng sửa → để nó hoạt động bình thường (vd: menu điều hướng)
+      if (el?.closest('a, button, input, select, textarea, label, [role="button"]')) return null;
+      return x === undefined || y === undefined ? null : findTargetAt(x, y);
     };
 
     const onClick = (ev: MouseEvent) => {
       if (!document.documentElement.hasAttribute('data-moc-edit')) return;
-      const target = findTarget(ev.target);
+      const target = findTarget(ev.target, ev.clientX, ev.clientY);
       if (!target) return;
       ev.preventDefault();
       ev.stopPropagation();
@@ -226,10 +257,22 @@ function EditBridge({ onValues }: { onValues: (v: ContentValues) => void }) {
       else postToAdmin({ type: 'select-project', id: Number(target.getAttribute('data-edit-project')) });
     };
 
-    const onOver = (ev: MouseEvent) => {
+    // Vùng đang rê chuột: gắn class thay vì dựa vào :hover (vùng bị lớp phủ đè thì :hover không chạy)
+    let hovered: HTMLElement | null = null;
+    const setHovered = (el: HTMLElement | null) => {
+      if (hovered === el) return;
+      hovered?.classList.remove('moc-edit-hover');
+      hovered = el;
+      hovered?.classList.add('moc-edit-hover');
+    };
+
+    const updateHover = (ev: MouseEvent) => {
       const tip = tipRef.current;
       if (!tip) return;
-      const target = document.documentElement.hasAttribute('data-moc-edit') ? findTarget(ev.target) : null;
+      const target = document.documentElement.hasAttribute('data-moc-edit')
+        ? findTarget(ev.target, ev.clientX, ev.clientY)
+        : null;
+      setHovered(target);
       if (!target) {
         tip.style.opacity = '0';
         return;
@@ -244,15 +287,35 @@ function EditBridge({ onValues }: { onValues: (v: ContentValues) => void }) {
       tip.style.opacity = '1';
     };
 
+    // mousemove (tối đa 1 lần / khung hình): đi trong cùng một lớp phủ vẫn cập nhật đúng vùng
+    let raf = 0;
+    let lastMove: MouseEvent | null = null;
+    const onMove = (ev: MouseEvent) => {
+      lastMove = ev;
+      if (raf) return;
+      raf = window.requestAnimationFrame(() => {
+        raf = 0;
+        if (lastMove) updateHover(lastMove);
+      });
+    };
+    const onLeave = () => {
+      setHovered(null);
+      if (tipRef.current) tipRef.current.style.opacity = '0';
+    };
+
     window.addEventListener('message', onMessage);
     document.addEventListener('click', onClick, true);
-    document.addEventListener('mouseover', onOver, true);
+    document.addEventListener('mousemove', onMove, true);
+    document.documentElement.addEventListener('mouseleave', onLeave);
     postToAdmin({ type: 'ready', path: window.location.pathname });
 
     return () => {
       window.removeEventListener('message', onMessage);
       document.removeEventListener('click', onClick, true);
-      document.removeEventListener('mouseover', onOver, true);
+      document.removeEventListener('mousemove', onMove, true);
+      document.documentElement.removeEventListener('mouseleave', onLeave);
+      if (raf) window.cancelAnimationFrame(raf);
+      setHovered(null);
     };
   }, []);
 
@@ -265,8 +328,7 @@ function EditBridge({ onValues }: { onValues: (v: ContentValues) => void }) {
           outline-offset: 2px;
           cursor: pointer !important;
         }
-        html[data-moc-edit] [data-edit]:hover,
-        html[data-moc-edit] [data-edit-project]:hover {
+        html[data-moc-edit] .moc-edit-hover {
           outline: 2px solid #2563eb !important;
           background-color: rgba(37, 99, 235, 0.08);
         }

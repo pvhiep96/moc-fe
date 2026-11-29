@@ -387,6 +387,10 @@ function HeroIntroSection({
   });
   const logoParallaxY = useTransform(scrollYProgress, [0, 1], ['0vh', '-20vh']);
 
+  // Giữ callback trong ref: trang chủ vẽ lại (vd: admin gửi nội dung xem trước) không làm hiệu ứng mở đầu chạy lại
+  const onRevealReadyRef = useRef(onRevealReady);
+  onRevealReadyRef.current = onRevealReady;
+
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
     const count = images.length;
@@ -415,14 +419,14 @@ function HeroIntroSection({
     timers.push(
       setTimeout(() => {
         setSettled(true);
-        onRevealReady();
+        onRevealReadyRef.current();
       }, finalWipeTime + 1150)
     );
 
     return () => {
       timers.forEach(clearTimeout);
     };
-  }, [images.length, onRevealReady]);
+  }, [images.length]);
 
   const captions = [
     {

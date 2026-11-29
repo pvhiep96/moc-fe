@@ -46,7 +46,9 @@ export default async function RootLayout({
 }>) {
   const siteContent = await fetchSiteContent();
   return (
-    <html lang="en">
+    // suppressHydrationWarning (chỉ áp dụng cho thuộc tính của đúng thẻ này, không lan xuống con):
+    // tiện ích trình duyệt như Grammarly tự thêm data-gr-ext-installed… vào <html>/<body> trước khi React chạy
+    <html lang="en" suppressHydrationWarning>
       <head>
         {/* Ảnh project nằm trên Google CDN: mở kết nối sớm để giảm thời gian tải ảnh đầu tiên */}
         <link rel="preconnect" href="https://lh3.googleusercontent.com" />
@@ -54,6 +56,7 @@ export default async function RootLayout({
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        suppressHydrationWarning
       >
         <SiteContentProvider initialValues={siteContent}>{children}</SiteContentProvider>
       </body>

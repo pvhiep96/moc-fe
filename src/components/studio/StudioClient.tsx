@@ -47,6 +47,9 @@ const ORBIT_FAILOVER_IMAGES = ['/featured1.webp', '/featured2.webp', '/about2.jp
 
 type OrbitCard = { image: string; caption?: string };
 
+// Phải khớp với media query điện thoại dọc trong studio.css
+const SP_PORTRAIT_QUERY = '(max-width: 1023px) and (orientation: portrait)';
+
 type MediaItem = {
   key: string;
   type: 'image' | 'vertical_video' | 'youtube';
@@ -953,6 +956,9 @@ function WorksCollectionSection({
   const progressScaleX = useTransform(smoothProgress, [0, 1], [0.05, 1]);
 
   useMotionValueEvent(scrollYProgress, 'change', (latest) => {
+    // Điện thoại dọc: phần này không còn "dính" (xem studio.css) → không tự đổi cặp đôi theo cuộn,
+    // người xem chạm vào tên trong danh sách để đổi
+    if (window.matchMedia(SP_PORTRAIT_QUERY).matches) return;
     isScrollingRef.current = true;
     if (scrollTimerRef.current) {
       window.clearTimeout(scrollTimerRef.current);
@@ -1085,6 +1091,7 @@ function WorksCollectionSection({
                       </div>
                       <Link
                         href={`/projects/${activeProject.id}`}
+                        className="moc-lookbook-title"
                         style={{
                           fontSize: 'clamp(34px, 4.8vw, 76px)',
                           fontWeight: 300,
@@ -1387,6 +1394,7 @@ function FeaturedStageShowcase({
                   Featured Collection · {currentProj.images?.length || 0} Plates
                 </div>
                 <h3
+                  className="moc-feat-book-title"
                   style={{
                     fontSize: 'clamp(36px, 4.6vw, 76px)',
                     fontWeight: 300,
@@ -1423,6 +1431,7 @@ function FeaturedStageShowcase({
 
                 <div style={{ maxWidth: '240px' }}>
                   <p
+                    className="moc-feat-book-desc"
                     style={{
                       fontSize: '13.5px',
                       lineHeight: 1.65,

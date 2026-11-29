@@ -3308,3 +3308,192 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ============================================================================
+   ĐIỆN THOẠI (SP) — Selected Works (rangefinder) & Featured (photobook)
+   ============================================================================ */
+
+/* --- Điện thoại dọc: xếp 1 cột, ảnh nằm trọn trong màn hình đầu --- */
+@media (max-width: 1023px) and (orientation: portrait) {
+  /* Selected Works: bỏ "dính" (khối cao hơn màn hình sẽ che mất danh sách), ảnh chỉ phủ màn đầu */
+  .moc-rangefinder-track {
+    height: auto;
+  }
+  .moc-rangefinder-layout {
+    position: relative;
+  }
+  .moc-rangefinder-screen {
+    bottom: auto;
+    height: 100vh;
+    height: 100svh;
+  }
+  .moc-rangefinder-left-stage {
+    height: 100vh;
+    height: 100svh;
+    padding: 64px 20px 24px;
+  }
+  .moc-rangefinder-screen-shade {
+    background: linear-gradient(
+      180deg,
+      rgba(6, 6, 8, 0.45) 0%,
+      rgba(6, 6, 8, 0.1) 22%,
+      rgba(6, 6, 8, 0.2) 50%,
+      rgba(6, 6, 8, 0.9) 100%
+    );
+  }
+  .moc-rangefinder-right-index {
+    height: auto;
+    padding: 28px 20px 40px;
+    border-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    background: #070709;
+    backdrop-filter: none;
+  }
+  .moc-lookbook-title {
+    font-size: clamp(30px, 9vw, 44px) !important;
+  }
+  .moc-lookbook-viewer-hud {
+    gap: 16px;
+  }
+  .moc-lookbook-thumbs {
+    flex-wrap: wrap;
+  }
+  .moc-lookbook-thumb {
+    width: 60px;
+    height: 42px;
+  }
+  .moc-lookbook-list-item,
+  .moc-lookbook-list-item:hover,
+  .moc-lookbook-list-item.is-active {
+    padding: 14px 12px;
+  }
+
+  /* Featured: ảnh trình chiếu lên trên (phần chính), chữ gọn bên dưới, vừa 1 màn hình */
+  .moc-feat-book-sticky {
+    height: 100vh;
+    height: 100svh;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .moc-feat-book-right {
+    order: -1;
+    min-height: 0;
+  }
+  .moc-feat-book-left {
+    padding: 18px 20px 22px;
+    gap: 14px;
+    justify-content: flex-start;
+    border-right: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .moc-feat-book-left > div {
+    margin: 0 !important;
+    gap: 14px !important;
+  }
+  .moc-feat-book-title {
+    font-size: clamp(28px, 8.5vw, 42px) !important;
+  }
+  .moc-feat-book-desc {
+    display: none;
+  }
+}
+
+/* --- Điện thoại ngang / màn thấp: giữ 2 cột như máy tính nhưng thu gọn --- */
+@media (orientation: landscape) and (max-height: 560px) {
+  .moc-rangefinder-layout {
+    grid-template-columns: 1.3fr 0.85fr;
+    height: 100vh;
+    height: 100svh;
+  }
+  .moc-rangefinder-screen {
+    --moc-rf-stage-w: 60.47%;
+  }
+  .moc-rangefinder-left-stage {
+    height: 100vh;
+    height: 100svh;
+    padding: 52px 24px 14px;
+  }
+  .moc-rangefinder-right-index {
+    height: 100vh;
+    height: 100svh;
+    padding: 52px 20px 14px;
+  }
+  .moc-lookbook-title {
+    font-size: clamp(22px, 3.6vw, 36px) !important;
+  }
+  .moc-lookbook-viewer-hud {
+    gap: 12px;
+    padding-top: 12px;
+  }
+  .moc-lookbook-thumb {
+    width: 52px;
+    height: 36px;
+  }
+  .moc-lookbook-list-item,
+  .moc-lookbook-list-item:hover,
+  .moc-lookbook-list-item.is-active {
+    padding: 10px 12px;
+  }
+  .moc-lookbook-list-name {
+    font-size: clamp(16px, 2.2vw, 24px);
+  }
+
+  .moc-feat-book-sticky {
+    grid-template-columns: 1fr 1.15fr;
+    height: 100vh;
+    height: 100svh;
+  }
+  .moc-feat-book-left {
+    padding: 56px 28px 16px;
+  }
+  .moc-feat-book-left > div {
+    gap: 14px !important;
+  }
+  .moc-feat-book-title {
+    font-size: clamp(22px, 3.8vw, 36px) !important;
+  }
+  .moc-feat-book-inset,
+  .moc-feat-book-desc {
+    display: none;
+  }
+}
+
+/* --- Philosophy (đoạn triết lý) trên điện thoại / máy tính bảng ---
+   Máy tính: 5 dòng cố định, mỗi dòng 1 hàng. Màn hẹp: mỗi "dòng" tự xuống hàng + căn đều 2 bên
+   → khoảng trắng lớn, vỡ chữ. Nối 5 dòng thành 1 đoạn văn chảy tự nhiên, căn trái. */
+@media (max-width: 1023px) {
+  .moc-philosophy-spotlight {
+    font-size: clamp(24px, 6.6vw, 44px);
+    line-height: 1.2;
+    letter-spacing: -0.045em;
+    text-align: left;
+    text-indent: 2.4em;
+  }
+  .moc-philosophy-line {
+    display: inline;
+  }
+  /* Dấu cách giữa các dòng khi nối liền (JSX không giữ khoảng trắng giữa các thẻ) */
+  .moc-philosophy-line::after {
+    content: ' ';
+  }
+  .moc-philosophy-line--indent {
+    text-align: inherit;
+  }
+}
+
+/* Thiết bị cảm ứng: không có chuột để "rọi đèn" làm sáng chữ → cho chữ sáng sẵn để đọc được */
+@media (hover: none) {
+  .moc-philosophy-spotlight {
+    color: rgba(255, 255, 255, 0.78);
+  }
+}
+
+/* Điện thoại ngang / màn thấp: chữ đoạn triết lý nhỏ lại để cả đoạn nằm gọn trong ~1 màn hình */
+@media (orientation: landscape) and (max-height: 560px) {
+  .moc-philosophy-section {
+    padding: 72px 24px;
+  }
+  .moc-philosophy-spotlight {
+    font-size: clamp(20px, 3.3vw, 32px);
+    line-height: 1.22;
+  }
+}

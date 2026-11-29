@@ -62,12 +62,15 @@ export function getGoogleDriveVideoId(url: string): string {
  */
 export function getLividEmbedUrl(input: string): string {
   if (!input) return '';
-  const fromIframe = input.match(/src=["']([^"']+)["']/i);
+  // Chấp nhận cả ngoặc kép kiểu chữ “ ” ‘ ’ (mã nhúng copy qua Telegram / Notes / Word)
+  const fromIframe = input.match(/src\s*=\s*["'“”‘’]([^"'“”‘’]+)["'“”‘’]/i);
   const raw = (fromIframe ? fromIframe[1] : input).trim();
   try {
     const parsed = new URL(raw);
     if (!/(^|\.)livid\.com$/i.test(parsed.hostname)) return '';
     parsed.protocol = 'https:';
+    // autoplay do VideoEmbed tự thêm khi người xem mở phim (link cũ lưu kèm autoplay=1 → mọi phim tự phát)
+    parsed.searchParams.delete('autoplay');
 
     if (parsed.pathname.startsWith('/embed/')) {
       return parsed.toString();

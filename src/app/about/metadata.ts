@@ -1,14 +1,17 @@
 import { Metadata } from 'next';
 
+const DESCRIPTION =
+  'Meet MOC Nguyen Productions — the people and the approach behind our wedding films and photography.';
+
 export const metadata: Metadata = {
-  title: 'About Us',
-  description: 'Learn more about MOC Productions, our team, and our approach to photography and videography.',
-  keywords: 'about, team, photography, videography, MOC Productions, wedding photography',
+  title: 'About',
+  description: DESCRIPTION,
+  keywords: 'about, team, wedding film, wedding photography, MOC Nguyen Productions',
   openGraph: {
-    title: 'About Us | MOC Productions',
-    description: 'Learn more about MOC Productions, our team, and our approach to photography and videography.',
-    url: 'https://moc-productions.com/about',
-    siteName: 'MOC Productions',
+    title: 'About | MOC Nguyen Productions',
+    description: DESCRIPTION,
+    url: 'https://www.mocproductions.com/about',
+    siteName: 'MOC Nguyen Productions',
     locale: 'en_US',
     type: 'website',
   },

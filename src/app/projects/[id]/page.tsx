@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const firstDescription = project?.descriptions?.[0]?.content || project?.description || '';
   const description =
     firstDescription.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().substring(0, 160) ||
-    'Project details from Moc Productions';
+    'Project details from MOC Nguyen Productions';
 
   const thumbnail = project?.thumbnails?.[0]?.image_url || project?.cover_image || project?.images?.[0];
   const ogImage = thumbnail ? sizedImageUrl(thumbnail, 1200, false) /* JPEG cho Facebook/Zalo */ : undefined;
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       images: ogImage ? [{ url: ogImage, width: 1200, alt: title }] : [],
       type: 'website',
       locale: 'vi_VN',
-      siteName: 'Moc Productions',
+      siteName: 'MOC Nguyen Productions',
     },
     twitter: {
       card: 'summary_large_image',

@@ -1,14 +1,19 @@
 import { Metadata } from 'next';
 
+const TITLE = 'MOC Nguyen Productions — Wedding Film & Photography';
+const DESCRIPTION =
+  'Wedding film and photography by MOC Nguyen Productions — capturing timeless love stories in Vietnam and beyond.';
+
+// Trang chủ: tiêu đề đầy đủ, không ghép mẫu "%s | MOC Nguyen Productions"
 export const metadata: Metadata = {
-  title: 'Portfolio',
-  description: 'Explore our portfolio of wedding photography, events, and commercial projects.',
-  keywords: 'portfolio, photography, videography, wedding, events, commercial, MOC Productions',
+  title: { absolute: TITLE },
+  description: DESCRIPTION,
+  keywords: 'wedding film, wedding photography, videography, portfolio, Vietnam, MOC Nguyen Productions',
   openGraph: {
-    title: 'Portfolio | MOC Productions',
-    description: 'Explore our portfolio of wedding photography, events, and commercial projects.',
-    url: 'https://moc-productions.com',
-    siteName: 'MOC Productions',
+    title: TITLE,
+    description: DESCRIPTION,
+    url: 'https://www.mocproductions.com',
+    siteName: 'MOC Nguyen Productions',
     locale: 'en_US',
     type: 'website',
   },

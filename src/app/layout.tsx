@@ -24,14 +24,19 @@ const monCheri = localFont({
 });
 
 export const metadata: Metadata = {
+  // Link tuyệt đối cho ảnh chia sẻ (Open Graph) và canonical
+  metadataBase: new URL('https://www.mocproductions.com'),
+  // Tiêu đề trên tab trình duyệt: trang con = "<tên trang> | MOC Nguyen Productions"
   title: {
-    default: "MOC Productions - Photography & Videography Studio",
-    template: "%s | MOC Productions"
+    default: 'MOC Nguyen Productions — Wedding Film & Photography',
+    template: '%s | MOC Nguyen Productions',
   },
-  description: "MOC Productions is a creative studio specializing in photography and videography for weddings, events, and commercial projects.",
-  keywords: "photography, videography, wedding, events, commercial, studio, MOC Productions",
-  creator: "MOC Productions",
-  publisher: "MOC Productions",
+  description: "MOC Nguyen Productions is a creative studio specializing in wedding film and photography, based in Vietnam.",
+  keywords: "wedding film, wedding photography, videography, Vietnam, MOC Nguyen Productions",
+  creator: "MOC Nguyen Productions",
+  publisher: "MOC Nguyen Productions",
+  applicationName: "MOC Nguyen Productions",
+  // Icon tab: app/favicon.ico, app/icon.png, app/apple-icon.png (chữ M trắng trên nền đen, cắt từ logo)
   formatDetection: {
     email: true,
     address: true,

@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
  
 export const runtime = 'edge';
  
-export const alt = 'MOC Productions Portfolio';
+export const alt = 'MOC Nguyen Productions Portfolio';
 export const size = {
   width: 1200,
   height: 630,
@@ -26,7 +26,7 @@ export default async function Image() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <div style={{ fontSize: '64px', fontWeight: 'bold', color: 'black' }}>
-            MOC Productions
+            MOC Nguyen Productions
           </div>
           <div style={{ fontSize: '36px', color: '#666', marginTop: '20px' }}>
             Portfolio

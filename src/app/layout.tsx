@@ -36,7 +36,9 @@ export const metadata: Metadata = {
   creator: "MOC Nguyen Productions",
   publisher: "MOC Nguyen Productions",
   applicationName: "MOC Nguyen Productions",
-  // Icon tab: app/favicon.ico, app/icon.png, app/apple-icon.png (chữ M trắng trên nền đen, cắt từ logo)
+  // Icon tab: app/icon1.ico, app/icon2.png, app/apple-icon.png (chữ M trắng trên nền đen, cắt từ logo).
+  // Không dùng app/favicon.ico: link của nó không có mã phiên bản nên Cloudflare giữ bản cũ tới 30 ngày.
+  // public/favicon.ico chỉ để phục vụ ai gọi thẳng /favicon.ico.
   formatDetection: {
     email: true,
     address: true,

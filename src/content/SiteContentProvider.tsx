@@ -23,7 +23,17 @@ type Ctx = {
 
 const SiteContentContext = createContext<Ctx>({ values: DEFAULTS as ContentValues, editMode: false });
 
-const ADMIN_ORIGINS = (process.env.NEXT_PUBLIC_ADMIN_ORIGINS || 'http://localhost:3006')
+// Các trang admin được phép mở website ở chế độ sửa (ghi đè bằng NEXT_PUBLIC_ADMIN_ORIGINS, cách nhau dấu phẩy)
+const DEFAULT_ADMIN_ORIGINS =
+  process.env.NODE_ENV === 'production'
+    ? [
+        'https://admin.mocnguyenproductions.com',
+        'http://ec2-13-215-176-226.ap-southeast-1.compute.amazonaws.com:3006',
+        'http://13.215.176.226:3006',
+      ].join(',')
+    : 'http://localhost:3006';
+
+const ADMIN_ORIGINS = (process.env.NEXT_PUBLIC_ADMIN_ORIGINS || DEFAULT_ADMIN_ORIGINS)
   .split(',')
   .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);

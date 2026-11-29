@@ -42,6 +42,9 @@ const FALLBACK_IMAGES = [
   '/project2.jpg',
 ];
 
+// Ảnh local (nhẹ) thay thế khi ảnh Google Drive tải lỗi hết lượt thử lại
+const ORBIT_FAILOVER_IMAGES = ['/featured1.webp', '/featured2.webp', '/about2.jpg', '/about3.jpg'];
+
 type MediaItem = {
   key: string;
   type: 'image' | 'vertical_video' | 'youtube';
@@ -118,12 +121,10 @@ export default function StudioClient({ projects }: { projects: Project[] }) {
   // Nội dung chữ do admin sửa (SiteContentProvider) — cập nhật trực tiếp khi xem trước trong admin
   const { values, lines } = useSiteContent();
   const siteSettings = values as SiteSettings;
-  // Ảnh / video admin chọn riêng (để trống → tự lấy từ các dự án như trước)
+  // Ảnh admin chọn riêng (để trống → tự lấy từ các dự án như trước).
+  // Màn mở đầu và chân trang không phát video (bỏ theo yêu cầu) — bỏ qua hero_video / footer_video.
   const customHeroImages = lines('hero_images');
   const customOrbitImages = lines('orbit_images');
-  const customHeroVideo = typeof values.hero_video === 'string' ? values.hero_video : '';
-  const customFooterVideo = typeof values.footer_video === 'string' ? values.footer_video : '';
-  const footerShowVideo = values.footer_show_video !== false;
   const footerImage = (typeof values.footer_image === 'string' && values.footer_image) || '/about-moc.webp';
   const featuredIds = useMemo(
     () => (Array.isArray(values.featured_project_ids) ? (values.featured_project_ids as number[]) : []),
@@ -149,12 +150,6 @@ export default function StudioClient({ projects }: { projects: Project[] }) {
     return collected.slice(0, 8);
   }, [projects, customHeroImages]);
 
-  // Video dọc đầu tiên (nếu có)
-  const primaryVerticalVideo = useMemo(() => {
-    const found = projects.find((p) => hasHoverVideo(p));
-    return found?.video_vertical?.video_url || null;
-  }, [projects]);
-
   // 20 mục hình ảnh & video cho phần "Emotion, light, cinema"
   const showcaseMedia = useMemo<MediaItem[]>(() => {
     const items: MediaItem[] = [];
@@ -172,12 +167,13 @@ export default function StudioClient({ projects }: { projects: Project[] }) {
     }
 
     projects.forEach((project) => {
-      if (hasHoverVideo(project) && project.video_vertical?.video_url) {
+      // Khung hiển thị bằng <img> → dùng ảnh hover/ảnh bìa thay cho file video (.mp4 không hiện được trong <img>)
+      const vvertPoster = project.hover_image || project.cover_image || project.images?.[0];
+      if (hasHoverVideo(project) && vvertPoster) {
         items.push({
           key: `vvert-${project.id}`,
-          type: 'vertical_video',
-          src: project.video_vertical.video_url,
-          poster: project.cover_image || project.images?.[0] || undefined,
+          type: 'image',
+          src: vvertPoster,
           projectName: project.name,
         });
       }
@@ -304,7 +300,6 @@ export default function StudioClient({ projects }: { projects: Project[] }) {
       <div id="about">
         <HeroIntroSection
           images={heroImages}
-          bgVideoUrl={customHeroVideo || primaryVerticalVideo}
           settings={siteSettings}
           onRevealReady={() => setHeaderVisible(true)}
         />
@@ -340,7 +335,6 @@ export default function StudioClient({ projects }: { projects: Project[] }) {
       {/* Section 7: Contact Parallax Reveal Footer (Motion useScroll) */}
       <div id="contact">
         <ContactRevealFooter
-          verticalVideoUrl={footerShowVideo ? customFooterVideo || primaryVerticalVideo : null}
           portraitImage={footerImage}
           settings={siteSettings}
         />
@@ -354,12 +348,10 @@ export default function StudioClient({ projects }: { projects: Project[] }) {
    ============================================================================ */
 function HeroIntroSection({
   images,
-  bgVideoUrl,
   settings,
   onRevealReady,
 }: {
   images: string[];
-  bgVideoUrl: string | null;
   settings?: SiteSettings;
   onRevealReady: () => void;
 }) {
@@ -464,22 +456,10 @@ function HeroIntroSection({
         ))}
 
         <div
-          data-edit="hero_video"
           className={`moc-hero-frame moc-hero-final-stage ${
             step > images.length ? 'is-revealed' : ''
           }`}
         >
-          {bgVideoUrl && settled && (
-            <video
-              key={bgVideoUrl}
-              className="moc-hero-ambient-video"
-              src={bgVideoUrl}
-              autoPlay
-              muted
-              loop
-              playsInline
-            />
-          )}
           <div
             className={`moc-hero-decade-wrap ${settled ? 'is-settled' : ''}`}
           >
@@ -620,6 +600,29 @@ function OrbitCinemaSection({
   const counterTextRef = useRef<HTMLSpanElement>(null);
   const needleRef = useRef<HTMLDivElement>(null);
 
+  // Chỉ bắt đầu tải ảnh khi section sắp vào màn hình (còn ~1.5 màn hình nữa),
+  // tránh tranh băng thông với ảnh hero và bị Google trả 429 vì quá nhiều request cùng lúc
+  const [nearView, setNearView] = useState(false);
+  useEffect(() => {
+    const el = scrollWrapRef.current;
+    if (!el || nearView) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNearView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setNearView(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: '150% 0px' }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [nearView]);
+
   const { scrollYProgress } = useScroll({
     target: scrollWrapRef,
     offset: ['start start', 'end end'],
@@ -700,12 +703,17 @@ function OrbitCinemaSection({
                   key={`${group.row}-${idx}`}
                   className="moc-contact-sheet-card"
                 >
-                  <GoogleImage
-                    src={item.src}
-                    width={640}
-                    loading="eager"
-                    decoding="async"
-                  />
+                  {nearView && (
+                    <GoogleImage
+                      src={item.src}
+                      width={640}
+                      widths={[400, 640, 800]}
+                      sizes="(max-width: 1000px) 250px, (min-width: 1520px) 380px, 25vw"
+                      decoding="async"
+                      hideUntilLoaded
+                      fallbackSrc={ORBIT_FAILOVER_IMAGES[(gIdx * 7 + idx) % ORBIT_FAILOVER_IMAGES.length]}
+                    />
+                  )}
                   <div className="moc-contact-sheet-caption">
                     <span>{item.projectName || 'M.O.C Archive'}</span>
                     <span>
@@ -988,12 +996,23 @@ function WorksCollectionSection({
                         isAct ? 'is-active' : ''
                       }`}
                     >
+                      {/* Nền mờ của chính ảnh đó (ảnh nhỏ) để lấp khoảng trống quanh ảnh */}
                       <GoogleImage
                         src={coverUrl}
-                        width={1920}
-                        widths={[828, 1440, 1920, 2560]}
-                        sizes="100vw"
+                        width={480}
+                        alt=""
+                        className="moc-rangefinder-backdrop"
+                        loading={pIdx <= 1 ? 'eager' : 'lazy'}
+                        decoding="async"
+                      />
+                      {/* Ảnh chính hiện trọn khung (không cắt mặt) trong vùng bên trái */}
+                      <GoogleImage
+                        src={coverUrl}
+                        width={1440}
+                        widths={[828, 1440, 1920]}
+                        sizes="(max-width: 1023px) 100vw, 61vw"
                         alt={proj.name}
+                        className="moc-rangefinder-photo"
                         loading={pIdx <= 1 ? 'eager' : 'lazy'}
                         decoding="async"
                       />
@@ -1245,10 +1264,13 @@ function WorksCollectionSection({
                   const filmCount =
                     (project.video_urls?.length || 0) +
                     (hasHoverVideo(project) ? 1 : 0);
+                  // Bấm vào hàng chỉ chọn cặp đôi để xem trước; chỉ chữ "Explore" mới chuyển trang
                   return (
-                    <Link
+                    <div
                       key={project.id}
-                      href={`/projects/${project.id}`}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
                       data-edit-project={project.id}
                       data-edit-project-name={project.name}
                       className={`moc-lookbook-list-item ${
@@ -1256,6 +1278,13 @@ function WorksCollectionSection({
                       }`}
                       onMouseMove={() => {
                         if (!isScrollingRef.current) {
+                          handleRangefinderSelect(index);
+                        }
+                      }}
+                      onClick={() => handleRangefinderSelect(index)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
                           handleRangefinderSelect(index);
                         }
                       }}
@@ -1280,19 +1309,27 @@ function WorksCollectionSection({
                           {project.name}
                         </div>
                       </div>
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          letterSpacing: '0.12em',
-                          textTransform: 'uppercase',
-                          color: isSelected
-                            ? '#ffffff'
-                            : 'rgba(255,255,255,0.35)',
-                        }}
-                      >
-                        {isSelected ? 'Explore ↗' : '→'}
-                      </span>
-                    </Link>
+                      {isSelected ? (
+                        <Link
+                          href={`/projects/${project.id}`}
+                          className="moc-lookbook-explore-link"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          Explore ↗
+                        </Link>
+                      ) : (
+                        <span
+                          aria-hidden="true"
+                          style={{
+                            fontSize: '11px',
+                            letterSpacing: '0.12em',
+                            color: 'rgba(255,255,255,0.35)',
+                          }}
+                        >
+                          →
+                        </span>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -1551,11 +1588,9 @@ function FeaturedStageShowcase({
    7. CONTACT PARALLAX FOOTER (Powered by motion/react useScroll + useTransform)
    ============================================================================ */
 function ContactRevealFooter({
-  verticalVideoUrl,
   portraitImage,
   settings,
 }: {
-  verticalVideoUrl: string | null;
   portraitImage: string;
   settings?: SiteSettings;
 }) {
@@ -1577,27 +1612,13 @@ function ContactRevealFooter({
         className="moc-footer-parallax-inner"
         style={{ y: yOffset }}
       >
-        {verticalVideoUrl ? (
-          <video
-            key={verticalVideoUrl}
-            src={verticalVideoUrl}
-            poster={portraitImage}
-            className="moc-footer-portrait"
-            data-edit="footer_video"
-            autoPlay
-            muted
-            loop
-            playsInline
-          />
-        ) : (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={portraitImage}
-            alt="MOC Nguyen Productions"
-            className="moc-footer-portrait"
-            data-edit="footer_image"
-          />
-        )}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={portraitImage}
+          alt="MOC Nguyen Productions"
+          className="moc-footer-portrait"
+          data-edit="footer_image"
+        />
 
         <div className="moc-footer-body">
           <div className="moc-footer-headline" data-edit="footer_headline">

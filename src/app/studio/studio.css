@@ -2420,10 +2420,30 @@
   }
 }
 
-.moc-rangefinder-screen img {
-  width: 100%;
-  height: 100%;
+/* Ảnh chính hiện trọn (contain) trong vùng cột trái (1.3fr / 2.15fr ≈ 60.47%),
+   phía sau là bản mờ của chính ảnh đó phủ kín màn hình */
+.moc-rangefinder-screen {
+  --moc-rf-stage-w: 60.47%;
+}
+
+.moc-rangefinder-screen img.moc-rangefinder-backdrop {
+  position: absolute;
+  inset: -40px;
+  width: calc(100% + 80px);
+  height: calc(100% + 80px);
   object-fit: cover;
+  filter: blur(36px) brightness(0.55);
+  display: block;
+}
+
+.moc-rangefinder-screen img.moc-rangefinder-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--moc-rf-stage-w);
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
   display: block;
 }
 
@@ -2532,8 +2552,9 @@
 /* Lớp bóng ma chập nét (Split-Prism Ghost Image) chạy ngang khi máy đang lấy nét */
 .moc-af-ghost-layer {
   position: absolute;
-  inset: 0;
-  width: 100%;
+  top: 0;
+  left: 0;
+  width: var(--moc-rf-stage-w, 100%);
   height: 100%;
   pointer-events: none;
   z-index: 2;
@@ -2545,7 +2566,7 @@
 .moc-af-ghost-layer img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
@@ -2600,6 +2621,34 @@
     color 0.35s ease,
     padding-left 0.35s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.35s ease;
+}
+
+.moc-lookbook-list-item {
+  cursor: default;
+}
+
+/* Nút "Explore" — chỗ duy nhất trong danh sách chuyển sang trang dự án */
+.moc-lookbook-explore-link {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  color: #ffffff;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease;
+}
+
+.moc-lookbook-explore-link:hover,
+.moc-lookbook-explore-link:focus-visible {
+  background: #ffffff;
+  color: #0a0a0a;
 }
 
 .moc-lookbook-list-item:first-child {
@@ -3276,6 +3325,10 @@
   .moc-director-grid {
     grid-template-columns: 1fr;
     height: auto;
+  }
+  /* Màn hẹp: 1 cột → ảnh chính chiếm cả chiều ngang */
+  .moc-rangefinder-screen {
+    --moc-rf-stage-w: 100%;
   }
   .moc-canister-strip-drawer {
     grid-template-columns: repeat(3, 1fr);

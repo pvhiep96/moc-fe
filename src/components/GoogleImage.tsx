@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type ImgHTMLAttributes } from 'react';
 import { googleSrcSet, sizedImageUrl } from '@/utils/media';
 
 // Google Drive (lh3) thỉnh thoảng trả 429 khi bị gọi nhiều request song song → thử lại vài lần
-const MAX_RETRIES = 2;
+// (chờ tăng dần + ngẫu nhiên để các ảnh lỗi không cùng thử lại một lúc)
+const MAX_RETRIES = 4;
 
 type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'srcSet' | 'onLoad' | 'onError'> & {
   src: string;
@@ -16,6 +17,8 @@ type Props = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'srcSet' | 'onLoa
   onSettled?: (ok: boolean) => void;
   /** ẩn ảnh (opacity 0) cho tới khi tải xong, tránh hiện icon ảnh vỡ */
   hideUntilLoaded?: boolean;
+  /** ảnh thay thế khi đã hết lượt thử lại */
+  fallbackSrc?: string;
 };
 
 /** <img> cho ảnh Google Drive: resize qua CDN của Google, tự retry khi lỗi */
@@ -25,12 +28,14 @@ export default function GoogleImage({
   widths,
   onSettled,
   hideUntilLoaded = false,
+  fallbackSrc,
   style,
   alt = '',
   ...rest
 }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState(false);
+  const [useFallback, setUseFallback] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
 
   // Ảnh có thể đã nằm trong cache trước khi React gắn onLoad
@@ -43,9 +48,16 @@ export default function GoogleImage({
   }, []);
 
   const handleError = () => {
+    if (useFallback) {
+      onSettled?.(false);
+      return;
+    }
     if (attempt < MAX_RETRIES) {
       // Lệch width 1px → URL khác nên trình duyệt sẽ tải lại thay vì dùng kết quả lỗi
-      setTimeout(() => setAttempt((a) => a + 1), 1500 * (attempt + 1));
+      const delay = 1500 * 2 ** attempt + Math.random() * 1000;
+      setTimeout(() => setAttempt((a) => a + 1), delay);
+    } else if (fallbackSrc) {
+      setUseFallback(true);
     } else {
       onSettled?.(false);
     }
@@ -59,8 +71,10 @@ export default function GoogleImage({
       alt={alt}
       // Google Drive chặn (429) request có Referer từ domain lạ → không gửi Referer
       referrerPolicy="no-referrer"
-      src={sizedImageUrl(src, width + attempt)}
-      srcSet={widths ? googleSrcSet(src, widths.map((w) => w + attempt)) : undefined}
+      src={useFallback && fallbackSrc ? fallbackSrc : sizedImageUrl(src, width + attempt)}
+      srcSet={
+        !useFallback && widths ? googleSrcSet(src, widths.map((w) => w + attempt)) : undefined
+      }
       onLoad={() => {
         setLoaded(true);
         onSettled?.(true);

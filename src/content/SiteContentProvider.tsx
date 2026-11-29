@@ -44,7 +44,7 @@ function isAllowedOrigin(origin: string) {
   return origin === window.location.origin || ADMIN_ORIGINS.includes(origin);
 }
 
-function postToAdmin(message: Record<string, unknown>) {
+export function postToAdmin(message: Record<string, unknown>) {
   const payload = { source: 'moc-site', ...message };
   const targets = new Set([...ADMIN_ORIGINS, window.location.origin]);
   targets.forEach((origin) => {

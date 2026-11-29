@@ -22,7 +22,7 @@ import {
 import type { Project } from '@/types/project';
 import { hasHoverVideo } from '@/types/project';
 import type { SiteSettings } from '@/services/server';
-import { useSiteContent } from '@/content/SiteContentProvider';
+import { postToAdmin, useSiteContent } from '@/content/SiteContentProvider';
 import GoogleImage from '@/components/GoogleImage';
 import { getGoogleDriveVideoId, getYouTubeId } from '@/utils/media';
 
@@ -44,6 +44,8 @@ const FALLBACK_IMAGES = [
 
 // Ảnh local (nhẹ) thay thế khi ảnh Google Drive tải lỗi hết lượt thử lại
 const ORBIT_FAILOVER_IMAGES = ['/featured1.webp', '/featured2.webp', '/about2.jpg', '/about3.jpg'];
+
+type OrbitCard = { image: string; caption?: string };
 
 type MediaItem = {
   key: string;
@@ -119,12 +121,16 @@ function CharStaggerLink({
 
 export default function StudioClient({ projects }: { projects: Project[] }) {
   // Nội dung chữ do admin sửa (SiteContentProvider) — cập nhật trực tiếp khi xem trước trong admin
-  const { values, lines } = useSiteContent();
+  const { values, lines, editMode } = useSiteContent();
   const siteSettings = values as SiteSettings;
   // Ảnh admin chọn riêng (để trống → tự lấy từ các dự án như trước).
   // Màn mở đầu và chân trang không phát video (bỏ theo yêu cầu) — bỏ qua hero_video / footer_video.
   const customHeroImages = lines('hero_images');
-  const customOrbitImages = lines('orbit_images');
+  // Khung ảnh bàn ảnh 3D admin tự sắp: [{ image, caption }]
+  const customOrbitCards = useMemo(() => {
+    const raw = Array.isArray(values.orbit_cards) ? (values.orbit_cards as OrbitCard[]) : [];
+    return raw.filter((c) => c && typeof c.image === 'string' && c.image.trim() !== '');
+  }, [values.orbit_cards]);
   const footerImage = (typeof values.footer_image === 'string' && values.footer_image) || '/about-moc.webp';
   const featuredIds = useMemo(
     () => (Array.isArray(values.featured_project_ids) ? (values.featured_project_ids as number[]) : []),
@@ -150,22 +156,9 @@ export default function StudioClient({ projects }: { projects: Project[] }) {
     return collected.slice(0, 8);
   }, [projects, customHeroImages]);
 
-  // 20 mục hình ảnh & video cho phần "Emotion, light, cinema"
-  const showcaseMedia = useMemo<MediaItem[]>(() => {
+  // Khung tự động lấy từ các dự án (dùng khi admin chưa tự sắp khung)
+  const autoOrbitMedia = useMemo<MediaItem[]>(() => {
     const items: MediaItem[] = [];
-    if (customOrbitImages.length > 0) {
-      // Ảnh admin chọn: lặp lại cho đủ 20 khung
-      for (let i = 0; i < 20; i++) {
-        items.push({
-          key: `custom-${i}`,
-          type: 'image',
-          src: customOrbitImages[i % customOrbitImages.length],
-          projectName: 'MOC Productions',
-        });
-      }
-      return items;
-    }
-
     projects.forEach((project) => {
       // Khung hiển thị bằng <img> → dùng ảnh hover/ảnh bìa thay cho file video (.mp4 không hiện được trong <img>)
       const vvertPoster = project.hover_image || project.cover_image || project.images?.[0];
@@ -214,7 +207,35 @@ export default function StudioClient({ projects }: { projects: Project[] }) {
         });
       });
     });
+    return items.slice(0, 20);
+  }, [projects]);
 
+  // Trong khung xem trước của admin: gửi danh sách tự động để admin bấm "Lấy các khung đang hiển thị"
+  useEffect(() => {
+    if (!editMode) return;
+    postToAdmin({
+      type: 'autofill',
+      key: 'orbit_cards',
+      items: autoOrbitMedia.map((m) => ({ image: m.src, caption: m.projectName || '' })),
+    });
+  }, [editMode, autoOrbitMedia]);
+
+  // 20 khung hình cho phần "Emotion, light, cinema"
+  const showcaseMedia = useMemo<MediaItem[]>(() => {
+    if (customOrbitCards.length > 0) {
+      // Khung admin tự sắp: lặp lại cho đủ 20 khung
+      return Array.from({ length: 20 }, (_, i) => {
+        const card = customOrbitCards[i % customOrbitCards.length];
+        return {
+          key: `custom-${i}`,
+          type: 'image' as const,
+          src: card.image,
+          projectName: card.caption?.trim() || '',
+        };
+      });
+    }
+
+    const items = [...autoOrbitMedia];
     let fbIdx = 0;
     while (items.length < 20) {
       const fb = FALLBACK_IMAGES[fbIdx % FALLBACK_IMAGES.length];
@@ -228,7 +249,7 @@ export default function StudioClient({ projects }: { projects: Project[] }) {
     }
 
     return items.slice(0, 20);
-  }, [projects, customOrbitImages]);
+  }, [autoOrbitMedia, customOrbitCards]);
 
   // Các dự án nổi bật cho phần trình chiếu toàn màn hình
   const featuredProjects = useMemo(() => {
@@ -687,7 +708,7 @@ function OrbitCinemaSection({
     <div ref={scrollWrapRef} className="moc-orbit-scroll-track">
       <div className="moc-orbit-sticky-stage">
         {/* BÀN RỬA ẢNH PHÒNG TỐI 3D (ACETERNITY 3D DARKROOM CONTACT SHEET) */}
-        <div className="moc-contact-sheet-stage" aria-hidden="true" data-edit="orbit_images">
+        <div className="moc-contact-sheet-stage" aria-hidden="true" data-edit="orbit_cards">
           {[
             { items: mediaItems.slice(0, 7), x: sheetRow1X, row: 'R1' },
             { items: mediaItems.slice(7, 14), x: sheetRow2X, row: 'R2' },
@@ -715,7 +736,7 @@ function OrbitCinemaSection({
                     />
                   )}
                   <div className="moc-contact-sheet-caption">
-                    <span>{item.projectName || 'M.O.C Archive'}</span>
+                    <span>{item.projectName || ''}</span>
                     <span>
                       ({String(gIdx + 1).padStart(2, '0')} ·{' '}
                       {String(idx + 1).padStart(2, '0')})
@@ -743,12 +764,12 @@ function OrbitCinemaSection({
 
           {/* Dòng chỉ mục tối giản phía trên */}
           <div className="moc-vf-top-meta">
-            <span className="moc-vf-rec">
+            <span className="moc-vf-rec" data-edit="orbit_left_label">
               <span className="moc-vf-rec-dot" />
-              M.O.C Monograph
+              {settings?.orbit_left_label || 'M.O.C Productions'}
             </span>
             <span ref={counterTextRef}>01 / {mediaItems.length}</span>
-            <span data-edit="orbit_reel_label">{settings?.orbit_reel_label || 'Fine-Art Archive'}</span>
+            <span data-edit="orbit_reel_label">{settings?.orbit_reel_label || '8K · 8mm · 16mm'}</span>
           </div>
 
           <div className="moc-orbit-headline-row" data-edit="orbit_title_line_1">
@@ -833,9 +854,9 @@ function DualKineticMarquee({
     <div ref={containerRef} className="moc-kinetic-marquee">
       <div className="moc-works-monolith-stage">
         <div className="moc-works-chapter-meta">
-          <span>Chapter 02 — Selected Works</span>
-          <span>Pure Architectural Typography</span>
-          <span>M.O.C Studio</span>
+          <span data-edit="marquee_top_left">{settings?.marquee_top_left || 'Chapter 02 — Selected Works'}</span>
+          <span data-edit="marquee_top_center">{settings?.marquee_top_center || 'Pure Architectural Typography'}</span>
+          <span data-edit="marquee_top_right">{settings?.marquee_top_right || 'M.O.C Studio'}</span>
         </div>
 
         <div style={{ width: '100%', textAlign: 'center', margin: '24px 0' }}>
@@ -877,9 +898,9 @@ function DualKineticMarquee({
         </div>
 
         <div className="moc-works-chapter-meta">
-          <span>Fine-Art Cinema &amp; Photography</span>
-          <span>Every Frame Authored</span>
-          <span>Continue ↓</span>
+          <span data-edit="marquee_bottom_left">{settings?.marquee_bottom_left || 'Fine-Art Cinema & Photography'}</span>
+          <span data-edit="marquee_bottom_center">{settings?.marquee_bottom_center || 'Every Frame Authored'}</span>
+          <span data-edit="marquee_bottom_right">{settings?.marquee_bottom_right || 'Continue ↓'}</span>
         </div>
       </div>
     </div>
@@ -888,7 +909,7 @@ function DualKineticMarquee({
 
 /* ============================================================================
    5. "SELECTED WORKS" — CHỐT PHƯƠNG ÁN 1 FULLSCREEN (100VW × 100VH):
-      FULLSCREEN RANGEFINDER MONOGRAPH
+      FULLSCREEN RANGEFINDER STAGE
       (Khung Ảnh Toàn Màn Hình 100vw × 100vh Lấy Nét Quang Học + 4 Góc Chụp +
        Mục Lục Cặp Đôi Nổi Trên Nền Fullscreen)
    ============================================================================ */
@@ -1020,110 +1041,10 @@ function WorksCollectionSection({
                   );
                 })}
 
-                {/* Lớp bóng ma Lăng Kính Chập Nét (Split-Prism Ghost Alignment) của máy ảnh */}
-                <div
-                  key={`ghost-${activeIdx}-${subThumbIdx}`}
-                  className="moc-af-ghost-layer"
-                >
-                  <GoogleImage
-                    src={
-                      activeProjectImages[subThumbIdx] || activeProjectImages[0]
-                    }
-                    width={1280}
-                    alt=""
-                    loading="eager"
-                    decoding="async"
-                  />
-                </div>
-
                 <div className="moc-rangefinder-screen-shade" />
               </div>
 
-              {/* Khung Ngắm Autofocus Máy Ảnh (4 Ngàm Chữ L Co Giãn + Thước Khoảng Cách Ống Kính) */}
-              <div
-                key={`reticle-${activeIdx}-${subThumbIdx}`}
-                className="moc-rangefinder-reticle"
-              >
-                <span className="moc-af-corner moc-af-corner--tl" />
-                <span className="moc-af-corner moc-af-corner--tr" />
-                <span className="moc-af-corner moc-af-corner--bl" />
-                <span className="moc-af-corner moc-af-corner--br" />
-
-                {/* Thông số ống kính trên đỉnh khung ngắm AF */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '-24px',
-                    left: 0,
-                    right: 0,
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '8.5px',
-                    letterSpacing: '0.16em',
-                    textTransform: 'uppercase',
-                    color: 'rgba(255, 255, 255, 0.72)',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <span>AF-C · Wide</span>
-                  <span>50mm f/1.2</span>
-                </div>
-
-                {/* Thước đo khoảng cách lấy nét quang học dưới đáy khung AF */}
-                <div
-                  style={{
-                    position: 'absolute',
-                    bottom: '-34px',
-                    left: '-16px',
-                    right: '-16px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '4px',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      fontSize: '8px',
-                      letterSpacing: '0.12em',
-                      color: 'rgba(255, 255, 255, 0.52)',
-                    }}
-                  >
-                    <span>0.5m</span>
-                    <span>1.0m</span>
-                    <span style={{ color: '#ffffff' }}>1.5m</span>
-                    <span>3.0m</span>
-                    <span>∞</span>
-                  </div>
-                  <div
-                    style={{
-                      width: '100%',
-                      height: '1px',
-                      background: 'rgba(255, 255, 255, 0.22)',
-                      position: 'relative',
-                    }}
-                  >
-                    <div
-                      style={{
-                        position: 'absolute',
-                        top: '-3px',
-                        left: `${
-                          20 + ((activeIdx * 17 + subThumbIdx * 13) % 60)
-                        }%`,
-                        width: '1px',
-                        height: '7px',
-                        background: '#ffffff',
-                        transition: 'left 0.45s cubic-bezier(0.22, 1, 0.36, 1)',
-                      }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* CỘT TRÁI FULLSCREEN (100VH): Thông tin Monograph + 4 góc chụp + Mở bộ ảnh */}
+              {/* CỘT TRÁI FULLSCREEN (100VH): Thông tin cặp đôi + 4 góc chụp + Mở bộ ảnh */}
               <div className="moc-rangefinder-left-stage">
                 <div
                   style={{
@@ -1136,7 +1057,7 @@ function WorksCollectionSection({
                     color: 'rgba(255, 255, 255, 0.68)',
                   }}
                 >
-                  <span>Selected Works — Fullscreen Stage</span>
+                  <span data-edit="works_stage_label">{settings?.works_stage_label || 'Selected Works'}</span>
                   <span>
                     Frame 0{subThumbIdx + 1} / 0{activeProjectImages.length}
                   </span>
@@ -1154,7 +1075,8 @@ function WorksCollectionSection({
                           marginBottom: '8px',
                         }}
                       >
-                        Monograph ({String(activeIdx + 1).padStart(2, '0')} /{' '}
+                        <span data-edit="works_story_label">{settings?.works_story_label || 'Story'}</span>{' '}
+                        ({String(activeIdx + 1).padStart(2, '0')} /{' '}
                         {String(projects.length).padStart(2, '0')})
                       </div>
                       <Link
@@ -1215,7 +1137,7 @@ function WorksCollectionSection({
                           whiteSpace: 'nowrap',
                         }}
                       >
-                        View Story ↗
+                        <span data-edit="works_view_label">{settings?.works_view_label || 'View Story ↗'}</span>
                       </Link>
                     </div>
                   </div>
@@ -1254,8 +1176,8 @@ function WorksCollectionSection({
                     marginBottom: '14px',
                   }}
                 >
-                  Select a Story ({String(projects.length).padStart(2, '0')}{' '}
-                  Monographs)
+                  <span data-edit="works_list_label">{settings?.works_list_label || 'Select a Story'}</span>{' '}
+                  ({String(projects.length).padStart(2, '0')})
                 </div>
 
                 {projects.map((project, index) => {
@@ -1313,9 +1235,10 @@ function WorksCollectionSection({
                         <Link
                           href={`/projects/${project.id}`}
                           className="moc-lookbook-explore-link"
+                          data-edit="works_explore_label"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          Explore ↗
+                          {settings?.works_explore_label || 'Explore ↗'}
                         </Link>
                       ) : (
                         <span
@@ -1365,6 +1288,7 @@ function WorksCollectionSection({
    ============================================================================ */
 function FeaturedStageShowcase({
   projects,
+  settings,
 }: {
   projects: Project[];
   settings?: SiteSettings;
@@ -1430,7 +1354,7 @@ function FeaturedStageShowcase({
               color: 'rgba(255, 255, 255, 0.45)',
             }}
           >
-            <span>M.O.C Monograph Spread</span>
+            <span data-edit="featured_spread_label">{settings?.featured_spread_label || 'M.O.C Featured'}</span>
             <span>
               Page ({String(activeIdx + 1).padStart(2, '0')} /{' '}
               {String(count).padStart(2, '0')})
@@ -1509,6 +1433,7 @@ function FeaturedStageShowcase({
                   <button
                     type="button"
                     onClick={() => router.push(`/projects/${currentProj.id}`)}
+                    data-edit="featured_cta_label"
                     style={{
                       padding: '10px 22px',
                       borderRadius: '999px',
@@ -1521,7 +1446,7 @@ function FeaturedStageShowcase({
                       cursor: 'pointer',
                     }}
                   >
-                    Open Full Monograph ↗
+                    {settings?.featured_cta_label || 'View Story ↗'}
                   </button>
                 </div>
               </div>
